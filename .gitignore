@@ -1,15 +1,15 @@
 # Local secrets & overrides
-application-local.yml
-application-local.properties
 .env
 .env.*
 !.env.example
+application-local.yml
 
-# Java / Maven
-backend/target/
-*.jar
-*.war
-*.log
+# Python / uv
+backend/.venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
 
 # Frontend
 frontend/node_modules/
@@ -17,7 +17,6 @@ frontend/dist/
 
 # IDE & OS
 .idea/
-*.iml
 .vscode/
 .DS_Store
 Thumbs.db

@@ -89,3 +89,19 @@
 - `vector_rag`：Recall@4 83.3%，准确率 83.3%，拒答率 0.0%，平均 TTFT 501ms，平均总耗时 6,643ms；
 - `hybrid_rag`：Recall@4 **83.3%**，准确率 **83.3%**，拒答率 **90.0%**，平均 TTFT **349ms**（较 `vector_rag` 降 30.3%），平均总耗时 **1,719ms**（较 `vector_rag` 降 74.1%）；
 - `hybrid_agent`（8 条多跳运维联动）：综合成功率 **75.0%**，自动落库 4 张 P1 运维工单，`agent_trace_log` 完整采集 8 次调用、22 步推理与 41,453 Token。
+
+---
+
+## 阶段 6：后端升级为 Python 3.12 + FastAPI + LangGraph 主流 AI Agent 架构（2026-12-29）
+
+### 做了什么
+1. 使用 `uv` 搭建 Python 3.12 虚拟环境，全面替换为 **FastAPI + LangGraph + Pydantic v2 + OpenAI Python SDK + `psycopg3` + `redis-py`** 后端（零破坏兼容既有 Vue 3 前端、Docker `pgvector` 5 张表、Redis 7 与 30 条评测脚本）。
+2. 核心架构文件（极其精炼，7 个核心模块即可读透全栈）：
+   - `backend/app/config.py`：`pydantic-settings` 强类型配置管理（`.env` 本地隔离）；
+   - `backend/app/llm.py`：OpenAI Python SDK 兼容层（支持同步 Tool Calls、流式 `stream_chat` 与 DashScope 10 条/批向量分片）；
+   - `backend/app/rag.py`：标题感知递归切分 + 中英文错误码分词 + `pgvector` 双路召回 + RRF 融合 + 部门 Pre-filtering + 校准后双门控拒答（`0.58` / `fts >= 1.0`）；
+   - `backend/app/tools.py`：3 个确定性业务工具 + **Pydantic v2 (`extra="forbid"`) 严格参数护栏** + 独立线程池 8s 超时熔断降级；
+   - `backend/app/memory.py`：Redis 滑动窗口（6 条）+ 超窗历史摘要压缩（10 条触发）+ 24h TTL；
+   - `backend/app/agent.py`：**LangGraph `StateGraph`** 显式状态机编排（`plan_node ⇄ tool_node → force_finalize_node`，条件边强制 `max_steps=5` 护栏）；
+   - `backend/app/main.py`：FastAPI 异步路由 + `StreamingResponse` SSE 全链路流式推送（`asyncio.to_thread` + `asyncio.Queue` 隔离慢 IO）。
+3. 自动化验证：`uv run pytest -v`（3/3 核心单测全部 PASS）+ 真实 FastAPI + LangGraph + pgvector + Redis 端到端冒烟测试通过。
